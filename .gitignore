@@ -1,0 +1,10 @@
+.claude/
+.DS_Store
+
+# backend
+backend/.venv/
+backend/.env
+backend/.data/
+backend/.pytest_cache/
+__pycache__/
+*.pyc
