@@ -147,7 +147,7 @@
       document.getElementById('tabbar').innerHTML = NAV.map((n) => `<a href="#/${n.r}" data-r="${n.r}">${esc(t(n.k))}</a>`).join('');
       document.getElementById('footer').innerHTML = `
         <span>${esc(t('footer_data'))}</span>
-        <span>${esc(t('sim_env'))} · <a href="tests.html">Tests 測試</a> · <a href="docs/API.md">API</a></span>`;
+        <span>${esc(t('sim_env'))} · <a href="tests.html">Tests 測試</a> · <a href="https://github.com/karaliang/satoshi-rewards/blob/main/docs/API.md" target="_blank" rel="noopener">API</a></span>`;
       document.getElementById('quoteChip').onclick = (e) => { e.stopPropagation(); this.openQuotePopover(); };
       document.getElementById('langToggle').onclick = () => { I18N.setLang(I18N.lang === 'en' ? 'zh' : 'en'); this.renderShell(); this.remount(); };
       this.renderQuoteChip();
