@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tests · Satoshi Rewards</title>
+  <link rel="stylesheet" href="css/styles.css">
+  <style>
+    .shell { max-width: 1080px; }
+    h1 { font-family: var(--f-display); font-size: 40px; letter-spacing: -.02em; margin: 26px 0 6px; }
+    table.t { width: 100%; border-collapse: collapse; font-size: 14px; }
+    table.t th, table.t td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+    table.t th { color: var(--ink-2); font-weight: 500; }
+    .pass { color: var(--green); font-weight: 700; } .fail { color: var(--red); font-weight: 700; }
+    code { font-size: 12px; }
+    .summary { display: flex; gap: 14px; flex-wrap: wrap; margin: 14px 0 0; }
+    details summary { cursor: pointer; color: var(--ink-2); margin-top: 12px; }
+  </style>
+</head>
+<body>
+<div class="shell">
+  <a href="index.html" class="btn btn-ghost btn-sm" style="margin-top:20px">← Back to app</a>
+  <h1>Test &amp; validation report</h1>
+  <p class="muted">對應計畫書 6.1 單元測試案例（T1–T11）與 6.2 驗證指標。所有測試在隔離的記憶體資料庫上執行，不影響 App 的示範資料；外部 API 以 stub 取代，結果可重現。</p>
+  <div class="summary" id="summary"></div>
+  <div class="card" style="margin-top:22px"><h2 class="card-title">6.1 Unit tests 單元測試</h2><table class="t" id="unit"><thead><tr><th>#</th><th>情境</th><th>預期</th><th>實際</th><th>結果</th></tr></thead><tbody></tbody></table></div>
+  <div class="card" style="margin-top:22px"><h2 class="card-title">6.2 Validation metrics 驗證指標</h2><table class="t" id="metrics"><thead><tr><th>指標</th><th>檢驗方式</th><th>目標</th><th>結果</th><th></th></tr></thead><tbody></tbody></table>
+    <details><summary>換算正確性：30 組案例明細（引擎 vs. 獨立整數計算）</summary><table class="t" id="cases"><thead><tr><th>#</th><th>來源</th><th>點數</th><th>報價</th><th>引擎 sats / dust</th><th>獨立計算 sats / dust</th><th></th></tr></thead><tbody></tbody></table></details>
+  </div>
+</div>
+
+<script src="js/config.js"></script>
+<script src="js/money.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/external.js"></script>
+<script src="js/mock-server.js"></script>
+<script>
+(async function () {
+  // ---------- harness ----------
+  class MemStorage { constructor() { this.m = {}; } getItem(k) { return k in this.m ? this.m[k] : null; } setItem(k, v) { this.m[k] = String(v); } }
+  let clock = Date.parse('2026-12-03T14:32:05+08:00');
+  const now = () => clock;
+  let cgFail = false;
+  const coingecko = {
+    spotTwd: async () => { if (cgFail) { const e = new Error('timeout'); e.code = 'UPSTREAM_TIMEOUT'; throw e; } return { price_twd: '3100000' }; },
+    monthlyCloses: async () => { throw Object.assign(new Error('offline'), { code: 'UPSTREAM_ERROR' }); },
+  };
+  const mempool = { feesRecommended: async () => ({ halfHourFee: 2 }) };
+  const fresh = () => new MockServer({ storage: new MemStorage(), now, coingecko, mempool });
+  const results = [];
+  const unitBody = document.querySelector('#unit tbody');
+  function row(id, scen, expect, actual, ok) {
+    results.push(ok);
+    unitBody.insertAdjacentHTML('beforeend', `<tr><td><b>${id}</b></td><td>${scen}</td><td>${expect}</td><td><code>${actual}</code></td><td class="${ok ? 'pass' : 'fail'}">${ok ? 'PASS' : 'FAIL'}</td></tr>`);
+  }
+  const code = (r) => (r.body.error ? r.body.error.code : 'OK ' + r.status);
+
+  // T1
+  { const s = fresh(); const r = await s.handle('POST', '/api/redeem/preview', { source_code: 'pay', points: 1200 });
+    row('T1', '支付點 1,200 點，報價 2,980,000', '39,597 sats，捨去 0.32 sat；成本 1.67%', `sats=${r.body.sats} dust=${r.body.dust_sats} cost=${r.body.cost_ratio}`, r.body.sats === 39597 && r.body.dust_sats === '0.32' && r.body.cost_ratio === '0.0167'); }
+  // T2
+  { const s = fresh(); const r = await s.handle('POST', '/api/redeem/preview', { source_code: 'pay', points: 0 });
+    row('T2', '兌換 0 點', '拒絕：數量須大於 0', code(r), r.status === 422 && r.body.error.code === 'INVALID_AMOUNT'); }
+  // T3
+  { const s = fresh(); const r = await s.handle('POST', '/api/redeem/preview', { source_code: 'bank', points: 3200 });
+    row('T3', '銀行紅利 3,200 點（門檻 5,000）', '拒絕：未達最低兌換門檻', code(r), r.body.error && r.body.error.code === 'BELOW_MINIMUM'); }
+  // T4
+  { const s = fresh(); const r = await s.handle('POST', '/api/redeem/preview', { source_code: 'pay', points: 1201 });
+    row('T4', '兌換點數超過餘額', '拒絕：餘額不足', code(r), r.body.error && r.body.error.code === 'INSUFFICIENT_POINTS'); }
+  // T5
+  { const s = fresh();
+    await s.handle('POST', '/api/points/import', { sources: [{ code: 'tiny', name: 'Tiny', value_per_point: '0.02', min_redeem: 1, fixed_fee: '2.00', balance: 101 }] });
+    const r = await s.handle('POST', '/api/redeem/preview', { source_code: 'tiny', points: 101 });
+    row('T5', '可兌換金額不足 1 sat（101 點 × NT$0.02 − 費用）', '拒絕：兌換結果為 0 sats', code(r), r.body.error && r.body.error.code === 'ZERO_SATS'); }
+  // T6
+  { const s = fresh(); const p = await s.handle('POST', '/api/redeem/preview', { source_code: 'pay', points: 1200 });
+    clock += 61000; const r = await s.handle('POST', '/api/redeem/confirm', { quote_id: p.body.quote_id, idempotency_key: 'key-t6-000001' }); clock -= 61000;
+    row('T6', 'quote_id 逾 60 秒才確認', '拒絕：報價已過期', code(r), r.body.error && r.body.error.code === 'QUOTE_EXPIRED'); }
+  // T7
+  { const s = fresh(); const p = await s.handle('POST', '/api/redeem/preview', { source_code: 'pay', points: 1200 });
+    const a = await s.handle('POST', '/api/redeem/confirm', { quote_id: p.body.quote_id, idempotency_key: 'key-t7-000001' });
+    const b = await s.handle('POST', '/api/redeem/confirm', { quote_id: p.body.quote_id, idempotency_key: 'key-t7-000001' });
+    const led = (await s.handle('GET', '/api/ledger')).body;
+    row('T7', '同一冪等鍵連送兩次', '僅成交一筆，第二次回傳第一筆結果', `1st=${a.status} 2nd replayed=${b.body.replayed} same_id=${a.body.redemption.id === b.body.redemption.id} redemptions=${led.redemption_count}`,
+      a.status === 201 && b.body.replayed === true && a.body.redemption.id === b.body.redemption.id && led.redemption_count === 3 && led.balance_sats === 124737); }
+  // T8
+  { const s = fresh(); await s.handle('POST', '/api/admin/quote-mode', { mode: 'live' }); cgFail = true;
+    const r = await s.handle('GET', '/api/quote?refresh=1'); cgFail = false;
+    row('T8', 'CoinGecko 回應錯誤（live 模式）', '改用固定報價，source = fixed', `source=${r.body.source} price=${r.body.price_twd} reason=${r.body.fallback_reason}`, r.body.source === 'fixed' && r.body.price_twd === SR_CONFIG.FIXED_QUOTE_TWD && !!r.body.fallback_reason); }
+  // T9
+  { const s = fresh(); const params = { points_per_month: 1000, period: 'illustrative_up', expiry_rate: '0.10', scenario: '0' };
+    const a = await s.handle('POST', '/api/backtest', params), b = await s.handle('POST', '/api/backtest', params);
+    const same = JSON.stringify(a.body) === JSON.stringify(b.body);
+    row('T9', '回測：相同輸入重跑', '結果完全相同', `identical=${same} A=${a.body.results.A.value_twd} B=${a.body.results.B.value_twd} C=${a.body.results.C.value_twd}`,
+      same && a.body.results.A.sats === 401975 && a.body.results.B.sats === 396577 && a.body.results.C.value_twd === '10800.00'); }
+  // T10
+  { const s = fresh(); const r = await s.handle('POST', '/api/withdraw', { address: 'tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx', sats: 999, idempotency_key: 'w-t10-00001' });
+    row('T10', '提領低於 1,000 sats（P2）', '拒絕：低於最低提領', code(r), r.body.error && r.body.error.code === 'BELOW_MIN_WITHDRAW'); }
+  // T11
+  { const s = fresh();
+    const bad = ['bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4', 'tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsy', '1BvBMSEYstWetqTFn5Au4m4GFg7xJaNVN2'];
+    const codes = [];
+    for (const a of bad) codes.push((await s.handle('POST', '/api/withdraw', { address: a, sats: 5000, idempotency_key: 'w-t11-' + a.slice(0, 6) })).body.error.code);
+    const good = await s.handle('POST', '/api/withdraw', { address: 'tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx', sats: 50000, idempotency_key: 'w-t11-good1' });
+    row('T11', '提領地址格式錯誤（主網、校驗碼錯、舊格式）', '拒絕：非 testnet 地址；正確 tb1 地址可提領', `${codes.join(', ')} | valid → ${good.status}, fee=${good.body.withdrawal && good.body.withdrawal.fee_sats}`,
+      codes.every((c) => c === 'INVALID_ADDRESS') && good.status === 201 && good.body.withdrawal.fee_sats === 282 && good.body.withdrawal.amount_received === 49718); }
+
+  // ---------- 6.2 metrics ----------
+  const mBody = document.querySelector('#metrics tbody');
+  function metric(name, how, target, res, ok) {
+    if (ok !== null) results.push(ok);
+    const cls = ok === null ? 'faint' : ok ? 'pass' : 'fail';
+    mBody.insertAdjacentHTML('beforeend', `<tr><td><b>${name}</b></td><td>${how}</td><td>${target}</td><td><code>${res}</code></td><td class="${cls}">${ok === null ? 'PENDING' : ok ? 'PASS' : 'FAIL'}</td></tr>`);
+  }
+  // seeded PRNG for reproducibility
+  let seed = 20261222; const rnd = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
+
+  // (a) 換算正確性：引擎(Dec) vs. 獨立的純整數（分）計算
+  function oracle(P, vCents, S) {
+    const gross = BigInt(P) * BigInt(vCents);                  // cents
+    const fee = (gross * 15n * 2n + 1000n) / 2000n;            // round half up of gross*0.015
+    const net = gross - fee - 200n;                            // − NT$2
+    const num = net * 100000000n, den = BigInt(S) * 100n;
+    const sats = num / den;
+    const dust100 = ((num % den) * 1000n / den + 5n) / 10n;    // 2-dp, half-up
+    return { sats: Number(sats), dust: (dust100 / 100n) + '.' + String(dust100 % 100n).padStart(2, '0') };
+  }
+  const srcs = MockServer.SEED_SOURCES;
+  const cases = [{ src: srcs[0], P: 1200, S: 2980000 }];
+  while (cases.length < 30) {
+    const src = srcs[Math.floor(rnd() * 3)];
+    const P = src.min_redeem + Math.floor(rnd() * 20000);
+    const S = 2000000 + Math.floor(rnd() * 2000000);
+    cases.push({ src, P, S });
+  }
+  let okCount = 0;
+  const cBody = document.querySelector('#cases tbody');
+  cases.forEach((c, i) => {
+    const e = Engine.convert({ points: c.P, value_per_point: c.src.value_per_point, fee_rate: c.src.fee_rate, fixed_fee: c.src.fixed_fee, price_twd: String(c.S) });
+    const o = oracle(c.P, Math.round(Number(c.src.value_per_point) * 100), c.S);
+    const ok = e.sats === o.sats && e.dust_sats === o.dust;
+    if (ok) okCount++;
+    cBody.insertAdjacentHTML('beforeend', `<tr><td>${i + 1}</td><td>${c.src.name}</td><td>${c.P.toLocaleString()}</td><td>${c.S.toLocaleString()}</td><td>${e.sats.toLocaleString()} / ${e.dust_sats}</td><td>${o.sats.toLocaleString()} / ${o.dust}</td><td class="${ok ? 'pass' : 'fail'}">${ok ? '✓' : '✗'}</td></tr>`);
+  });
+  metric('換算正確性', '30 組案例：引擎（BigInt Decimal）vs. 獨立整數（分）計算', '30/30 一致', `${okCount}/30`, okCount === 30);
+
+  // (b) 回測可重現性：獨立重算 A/B/C
+  {
+    const s = fresh();
+    const r = (await s.handle('POST', '/api/backtest', { points_per_month: 1000, period: 'illustrative_up', expiry_rate: '0.10', scenario: '0' })).body;
+    const closes = MockServer.ILLUSTRATIVE.illustrative_up.closes.map(Number);
+    let satsA = 0; for (const p of closes) satsA += oracle(1000, 100, p).sats;
+    const last = closes[closes.length - 1];
+    const satsB = oracle(12000, 100, last).sats;
+    const aVal = satsA * last / 1e8, bVal = satsB * last / 1e8, cVal = 12000 * 0.9;
+    const err = Math.max(Math.abs(aVal - Number(r.results.A.value_twd)), Math.abs(bVal - Number(r.results.B.value_twd)), Math.abs(cVal - Number(r.results.C.value_twd)));
+    metric('回測可重現性', '以獨立計算重算三種策略期末價值', '誤差 < NT$1', `A ${aVal.toFixed(2)} / B ${bVal.toFixed(2)} / C ${cVal.toFixed(2)}，最大誤差 NT$${err.toFixed(4)}`, err < 1);
+  }
+
+  // (c) 帳本一致性：100 次隨機兌換
+  {
+    const s = fresh();
+    const init = { pay: 2000000, mart: 4000000, bank: 20000000 };
+    await s.handle('POST', '/api/points/import', { sources: Object.entries(init).map(([code, balance]) => ({ code, balance, expires_at: '2027-12-31' })) });
+    const led0 = (await s.handle('GET', '/api/ledger')).body.balance_sats;
+    let done = 0, satsSum = 0; const used = { pay: 0, mart: 0, bank: 0 };
+    for (let i = 0; i < 100; i++) {
+      const src = srcs[Math.floor(rnd() * 3)];
+      const P = src.min_redeem + Math.floor(rnd() * 15000);
+      const p = await s.handle('POST', '/api/redeem/preview', { source_code: src.code, points: P });
+      if (p.status !== 200) continue;
+      const key = 'ledger-' + i.toString().padStart(6, '0');
+      const c = await s.handle('POST', '/api/redeem/confirm', { quote_id: p.body.quote_id, idempotency_key: key });
+      if (rnd() < 0.2) await s.handle('POST', '/api/redeem/confirm', { quote_id: p.body.quote_id, idempotency_key: key }); // 模擬重送
+      if (c.status === 201) { done++; satsSum += c.body.redemption.sats; used[src.code] += P; }
+    }
+    const led = (await s.handle('GET', '/api/ledger')).body;
+    const pts = (await s.handle('GET', '/api/points')).body.sources;
+    let diffs = 0;
+    if (led.balance_sats !== led0 + satsSum) diffs++;
+    for (const x of pts) if (x.balance !== init[x.code] - used[x.code]) diffs++;
+    const redSum = led.entries.filter((e) => e.type === 'redeem').reduce((a, e) => a + e.detail.sats, 0);
+    if (redSum !== led.entries.filter((e) => e.type === 'redeem').reduce((a, e) => a + e.delta_sats, 0)) diffs++;
+    metric('帳本一致性', `連續 100 次隨機兌換（含 ~20% 重送），交叉核對帳本加總與點數扣減`, '0 筆差異', `成交 ${done} 筆，差異 ${diffs} 筆；帳本 ${led.balance_sats.toLocaleString()} sats`, diffs === 0 && done === 100);
+  }
+  metric('成本透明度', '5–10 位同學閱讀成本拆解後回答總成本', '答對率 ≥ 80%', '需人工問卷（12/19–12/20 使用者測試）', null);
+  metric('提領成功率（P2）', '送出 5 筆提領，記錄確認數與耗時', '≥ 3 筆成功確認', '需接上後端與 testnet4 實測', null);
+
+  const pass = results.filter(Boolean).length;
+  document.getElementById('summary').innerHTML = `<span class="pill ${pass === results.length ? 'green' : 'red'}">${pass} / ${results.length} automated checks passed</span><span class="pill gray">Run at ${new Date().toLocaleString()}</span><span class="pill orange">成本透明度、提領成功率需人工 / 上鏈實測</span>`;
+  window.__TEST_RESULT__ = { pass, total: results.length };
+})().catch((e) => { document.getElementById('summary').innerHTML = `<span class="pill red">Test runner error: ${e.message}</span>`; console.error(e); });
+</script>
+</body>
+</html>
