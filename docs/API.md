@@ -85,6 +85,20 @@ Base URL：`https://mempool.space/testnet4/api`
 | 422 | `BELOW_DUST` | 扣掉網路費後低於 546 sats |
 | 422 | `INSUFFICIENT_SATS` | sats 餘額不足 |
 | 422 | `INVALID_IMPORT` / `INVALID_PARAM` | 匯入或參數格式錯 |
+| 401 | `PIN_REQUIRED` / `INVALID_PIN` | 後端設定了 `DEMO_PIN`，提領與重置需帶 header `X-Demo-Pin` |
+| 429 | `RATE_LIMITED` | 真實上鏈提領超過每小時上限（`WITHDRAW_MAX_PER_HOUR`） |
+| 502 | `BROADCAST_FAILED` | mempool.space 拒絕廣播（sats 不扣） |
+| 502 | `UPSTREAM_ERROR` / `UPSTREAM_TIMEOUT` | 外部 API 失敗（報價會自動退回固定報價，不會出現此錯誤） |
+| 503 | `PLATFORM_FUNDS_LOW` | 平台測試網錢包餘額不足，請到 faucet 補幣 |
+| 500 | `INTERNAL` | 未預期錯誤 |
+
+### `GET /api/health` — 健康檢查
+
+```json
+{ "status": "ok", "quote_mode": "fixed", "withdraw_mode": "simulate", "network": "testnet4", "pin_required": false }
+```
+
+`withdraw_mode`：`simulate`（沒有 `PLATFORM_WIF`，不上鏈）或 `live`（真的簽署並廣播到 testnet4）。
 
 ### 換算規則（計畫書 3.3）
 
@@ -236,7 +250,8 @@ Request：
 ### `GET /api/withdraw/fee-estimate` — 提領費用估算（P2，規格補充）
 
 ```json
-{ "fee_rate": 2, "tx_vbytes": 141, "fee_sats": 282, "source": "mempool.space", "target": "halfHourFee", "min_withdraw_sats": 1000 }
+{ "fee_rate": 2, "tx_vbytes": 141, "fee_sats": 282, "source": "mempool.space", "target": "halfHourFee", "min_withdraw_sats": 1000,
+  "mode": "simulate", "network": "testnet4" }
 ```
 
 `source` 為 `fallback` 時表示 mempool.space 失敗，改用 2 sat/vB。
@@ -255,7 +270,11 @@ Request：`{ "address": "tb1q...", "sats": 50000, "idempotency_key": "<uuid>" }`
   "balance_sats": 74737, "replayed": false }
 ```
 
-> 瀏覽器內的模擬後端會回傳 `simulated: true` 與隨機 txid（每 15 秒增加一次確認），畫面會清楚標示「模擬廣播」，不會當成真實交易。
+> 後端沒有設定 `PLATFORM_WIF`（模擬模式）時，或使用瀏覽器內的模擬後端時，會回傳 `simulated: true` 與隨機 txid（每 15 秒增加一次確認），畫面會清楚標示「模擬廣播」，不會當成真實交易。
+
+### `GET /api/withdraw/platform` — 平台錢包資訊（規格補充）
+
+`{ "mode": "live", "network": "testnet4", "address": "tb1q...", "balance_sats": 120000 }`；模擬模式下 `address`、`balance_sats` 為 `null`。不會回傳私鑰。
 
 ### `GET /api/withdraw/{id}` — 提領狀態與確認數
 
