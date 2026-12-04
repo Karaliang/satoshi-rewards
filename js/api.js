@@ -23,15 +23,22 @@
       if (r.status >= 400) throw new ApiError(r.status, r.body.error);
       return r.body;
     }
+    const headers = body ? { 'Content-Type': 'application/json' } : {};
+    const pin = sessionStorage.getItem('sr_pin');
+    if (pin) headers['X-Demo-Pin'] = pin;
+    // 免費主機閒置會休眠，第一次請求可能要 30–60 秒
+    const slow = setTimeout(() => window.App && App.toast(I18N.lang === 'en' ? '⏳ Waking up the server… (up to a minute)' : '⏳ 後端伺服器喚醒中…（最多約一分鐘）'), 4000);
     let res;
     try {
       res = await fetch(C.API_BASE.replace(/\/$/, '') + path, {
         method,
-        headers: body ? { 'Content-Type': 'application/json' } : {},
+        headers,
         body: body ? JSON.stringify(body) : undefined,
       });
     } catch (e) {
       throw new ApiError(0, { code: 'NETWORK_ERROR', message: 'Cannot reach the server', message_zh: '無法連線到後端伺服器' });
+    } finally {
+      clearTimeout(slow);
     }
     let data = null;
     try { data = await res.json(); } catch { /* empty body */ }
@@ -39,7 +46,18 @@
       // 支援 { error: {...} } 或 FastAPI 預設 { detail: ... }
       const err = (data && (data.error || (typeof data.detail === 'object' && !Array.isArray(data.detail) ? data.detail : null))) ||
         { code: 'HTTP_' + res.status, message: data && typeof data.detail === 'string' ? data.detail : 'HTTP ' + res.status };
-      throw new ApiError(res.status, err);
+      const apiErr = new ApiError(res.status, err);
+      // Demo 密碼保護：提示輸入後重試一次
+      if (apiErr.code === 'INVALID_PIN') sessionStorage.removeItem('sr_pin');
+      if ((apiErr.code === 'PIN_REQUIRED' || apiErr.code === 'INVALID_PIN') && !call._retrying) {
+        const p = prompt(I18N.lang === 'en' ? 'This action needs the demo PIN:' : '此操作需要 Demo 密碼：');
+        if (p) {
+          sessionStorage.setItem('sr_pin', p);
+          call._retrying = true;
+          try { return await call(method, path, body); } finally { call._retrying = false; }
+        }
+      }
+      throw apiErr;
     }
     return data;
   }

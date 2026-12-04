@@ -164,6 +164,7 @@
     view_mempool: ['View on mempool.space', '在 mempool.space 查看'],
     ledger_rule: ['Sats are deducted on broadcast; failed or unconfirmed after 24 h → refunded to the ledger.', '廣播成功即扣除 sats；交易失敗或 24 小時未確認會退回帳本。'],
     sim_badge: ['Simulated broadcast', '模擬廣播'],
+    sim_note_backend: ['Simulation mode: the backend has no platform wallet key configured (PLATFORM_WIF), so this transaction is simulated and is NOT on mempool.space. The sats ledger is still debited and confirmations are simulated.', '目前為模擬模式：後端尚未設定平台錢包私鑰（PLATFORM_WIF），因此這筆交易為模擬，無法在 mempool.space 查到；sats 帳本照常扣款，確認數為模擬。'],
     sim_note: ['Browser-only mode: signing needs the platform key on the backend (.env), so this transaction is simulated and is NOT on mempool.space. Connect the FastAPI backend to broadcast for real.', '目前為純前端模式：簽署需要後端 .env 中的平台私鑰，因此這筆交易為模擬，無法在 mempool.space 查到。接上 FastAPI 後端即可真正廣播。'],
     no_withdrawal: ['No withdrawal yet', '尚未提領'],
     no_withdrawal_d: ['Enter a tb1… address and an amount, then send. Each confirmation fills a block.', '輸入 tb1 開頭的地址與數量後送出；每次確認會填滿一個方塊。'],

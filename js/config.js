@@ -26,3 +26,19 @@ window.SR_CONFIG = {
   FALLBACK_FEE_RATE: 2,         // sat/vB，mempool.space 失敗時使用
   SIM_CONFIRM_INTERVAL_S: 15,   // 模擬模式下每幾秒增加一次確認（僅 Demo 用）
 };
+
+/* 測試用：網址加上 ?api=http://localhost:8000 可切換到指定後端（會記住），?api=mock 切回瀏覽器內模擬。
+ * 為了安全只接受 localhost 與 *.onrender.com。 */
+(function () {
+  const ok = (u) => /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(u) || /^https:\/\/[a-z0-9-]+\.onrender\.com$/.test(u);
+  try {
+    const p = new URLSearchParams(location.search).get('api');
+    if (p !== null) {
+      if (p === '' || p === 'mock') localStorage.setItem('sr_api_base', 'mock');
+      else if (ok(p.replace(/\/$/, ''))) localStorage.setItem('sr_api_base', p.replace(/\/$/, ''));
+    }
+    const saved = localStorage.getItem('sr_api_base');
+    if (saved === 'mock') window.SR_CONFIG.API_BASE = '';
+    else if (saved && ok(saved)) window.SR_CONFIG.API_BASE = saved;
+  } catch (e) { /* storage unavailable */ }
+})();
