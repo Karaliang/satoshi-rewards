@@ -1,0 +1,22 @@
+# Render Blueprint：在 Render 選 New → Blueprint，連到這個 GitHub repo 即可建立後端。
+services:
+  - type: web
+    name: satoshi-rewards-api
+    runtime: python
+    plan: free
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.7
+      - key: DEFAULT_QUOTE_MODE
+        value: fixed
+      - key: WITHDRAW_MODE
+        value: auto
+      # 以下兩個是祕密：在 Render 介面自己填，不寫進 Git
+      - key: DEMO_PIN
+        sync: false
+      - key: PLATFORM_WIF
+        sync: false
