@@ -146,12 +146,12 @@
             <div><div class="l">${esc(t('txid'))} txid ${w.simulated ? `<span class="pill orange" style="padding:1px 8px;font-size:11px">${esc(t('sim_badge'))}</span>` : ''}</div><div class="v" title="${esc(w.txid)}">${esc(short)}</div></div>
             <div class="acts">
               <button class="btn btn-ghost btn-sm" id="btnCopy">${esc(t('copy'))}</button>
-              ${w.simulated ? `<button class="btn btn-dark btn-sm" disabled title="${esc(t('sim_note'))}">${esc(t('view_mempool'))}</button>`
+              ${w.simulated ? `<button class="btn btn-dark btn-sm" disabled title="${esc(t(API.mode() === 'remote' ? 'sim_note_backend' : 'sim_note'))}">${esc(t('view_mempool'))}</button>`
                 : `<a class="btn btn-dark btn-sm" href="${esc(External.Mempool.txUrl(w.txid))}" target="_blank" rel="noopener">${esc(t('view_mempool'))} ↗</a>`}
             </div>
           </div>
           <p class="faint" style="font-size:13.5px;margin:16px 4px 0">${esc(t2('ledger_rule'))}</p>
-          ${w.simulated ? `<div class="sim-note">${esc(t('sim_note'))}</div>` : ''}`;
+          ${w.simulated ? `<div class="sim-note">${esc(t(API.mode() === 'remote' ? 'sim_note_backend' : 'sim_note'))}</div>` : ''}`;
       }
       const list = this.list.length > 1 ? `<div class="wd-list"><b style="font-size:14px">${esc(t('history'))}</b>${this.list.map((x) => `
         <div class="wd-item ${this.selected && x.id === this.selected.id ? 'on' : ''}" data-id="${esc(x.id)}">
