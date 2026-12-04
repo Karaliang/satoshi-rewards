@@ -1,0 +1,8 @@
+{
+  "mode": "replace",
+  "sources": [
+    { "code": "pay",  "name": "Pay Points",   "name_zh": "支付點",   "value_per_point": "1.00", "min_redeem": 100,  "fee_rate": "0.015", "fixed_fee": "2.00", "balance": 1200, "expires_at": "2026-12-31", "color": "pay" },
+    { "code": "mart", "name": "Mart Points",  "name_zh": "超商點",   "value_per_point": "0.50", "min_redeem": 3500, "fee_rate": "0.015", "fixed_fee": "2.00", "balance": 3500, "expires_at": "2027-03-31", "color": "mart" },
+    { "code": "bank", "name": "Bank Rewards", "name_zh": "銀行紅利", "value_per_point": "0.10", "min_redeem": 5000, "fee_rate": "0.015", "fixed_fee": "2.00", "balance": 3200, "expires_at": "2027-06-30", "color": "bank" }
+  ]
+}
