@@ -3,13 +3,14 @@
  * API_BASE
  *   ''                       → 使用瀏覽器內建的模擬後端（js/mock-server.js，資料存在 localStorage）
  *   'http://localhost:8000'  → 改打真正的 FastAPI 後端（路徑與回應格式見 docs/API.md）
+ *   目前預設為 Render 上的後端。
  *
  * COINGECKO_API_KEY
  *   可留空。若申請了 CoinGecko Demo API key（免費），填入可提高呼叫上限。
  *   以 query string x_cg_demo_api_key 傳送，避免 CORS 預檢。
  */
 window.SR_CONFIG = {
-  API_BASE: '',
+  API_BASE: 'https://satoshi-rewards-api.onrender.com',  // Render 後端；網址加 ?api=mock 可切回瀏覽器內模擬
 
   // 報價
   COINGECKO_BASE: 'https://api.coingecko.com/api/v3',
