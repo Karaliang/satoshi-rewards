@@ -110,7 +110,7 @@
   }
 
   /** Redeem: cost ratio vs points (small sparkline with marker) */
-  function costCurve(el, { fn, min, max, current, color = '#4B2FE0' }) {
+  function costCurve(el, { fn, min, max, current, mark, color = '#4B2FE0' }) {
     const W = 220, H = 70, pad = 8;
     const N = 40;
     const lo = Math.max(1, min), hi = Math.max(lo + 1, max);
@@ -122,6 +122,7 @@
     const d = xs.map((v, i) => (i ? 'L' : 'M') + sx(v).toFixed(1) + ',' + sy(ys[i]).toFixed(1)).join(' ');
     const cx = sx(Math.max(lo, Math.min(hi, current))), cy = sy(fn(Math.max(lo, Math.min(hi, current))));
     el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}">
+      ${mark && mark > lo && mark < hi ? `<line x1="${sx(mark).toFixed(1)}" x2="${sx(mark).toFixed(1)}" y1="${pad}" y2="${H - pad}" stroke="#12A46A" stroke-width="1.5" stroke-dasharray="3 3"/>` : ''}
       <path d="${d}" fill="none" stroke="${color}" stroke-width="2.5" stroke-linecap="round"/>
       <circle cx="${cx}" cy="${cy}" r="6" fill="#F7931A" stroke="#fff" stroke-width="2"/></svg>`;
   }

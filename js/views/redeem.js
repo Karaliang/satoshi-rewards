@@ -159,11 +159,18 @@
       // small-redemption cost curve
       const price = p ? p.price_twd : App.quotePrice();
       const ratio = (n) => Dec.of(Engine.convert({ points: Math.max(1, Math.round(n)), value_per_point: s.value_per_point, fee_rate: s.fee_rate, fixed_fee: s.fixed_fee, price_twd: price }).cost_ratio).toNumber();
+      // 划算門檻：固定費用占比降到 0.2% 以下（點數價值 ≥ 固定費用 ÷ 0.2%，預設 NT$2 → NT$1,000）
+      const GOOD_FIXED_SHARE = '0.002';
+      const goodValue = Dec.of(s.fixed_fee).div(GOOD_FIXED_SHARE);
+      const good = Math.max(s.min_redeem, Math.ceil(goodValue.div(s.value_per_point).toNumber()));
       const small = Math.max(s.min_redeem, Math.round(Dec.of(200).div(s.value_per_point).toNumber()));
       const cur = Math.max(1, this.amount);
-      Charts.costCurve(this.root.querySelector('#curve'), { fn: ratio, min: Math.max(1, Math.min(small, cur) * 0.6), max: Math.max(s.balance, cur, small * 8), current: cur, color: `var(--${s.color}-1)` });
-      const a = small, b = cur;
-      this.root.querySelector('#curveText').innerHTML = `<b>${esc(t('small_cost_title'))}</b> ${esc(t('small_cost_body', { a: F.fmtInt(a), pa: F.pct(ratio(a)), b: F.fmtInt(b), pb: F.pct(ratio(b)) }))}<br><small>${esc(t2('small_cost_zh'))}</small>`;
+      Charts.costCurve(this.root.querySelector('#curve'), { fn: ratio, min: Math.max(1, Math.min(small, cur) * 0.6), max: Math.max(s.balance, cur, good * 4), current: cur, mark: good, color: `var(--${s.color}-1)` });
+      const ff = F.twd(s.fixed_fee, 0), fr = F.pct(s.fee_rate, 1);
+      const fixedShare = Dec.of(s.fixed_fee).div(Dec.of(s.value_per_point).mul(cur)).toNumber();
+      const vars = { b: F.fmtInt(cur), pb: F.pct(ratio(cur)), ff, fr, pf: F.pct(fixedShare), g: F.fmtInt(good), gv: F.twd(Dec.of(good).mul(s.value_per_point).toFixed(0), 0), pg: F.pct(ratio(good)) };
+      const isGood = cur >= good;
+      this.root.querySelector('#curveText').innerHTML = `<b>${esc(t(isGood ? 'good_cost_title' : 'small_cost_title'))}</b> ${esc(t(isGood ? 'good_cost_body' : 'small_cost_body', vars))}<br><small>${esc(t('cost_curve_note', { ff, fr }))}</small>`;
     },
 
     renderReceipt() {
