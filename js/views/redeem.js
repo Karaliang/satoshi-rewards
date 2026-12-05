@@ -147,14 +147,15 @@
       if (!el) return;
       const gross = p ? p.gross : Dec.of(this.amount).mul(s.value_per_point).toFixed(2);
       const fees = p ? Dec.of(p.fee).add(p.fixed_fee).toFixed(2) : null;
+      const unitTwd = (v) => String(v).replace(/^(-?)NT\$/, '$1<span class="u">NT$</span>');
       el.innerHTML = `
-        <div class="pnode n1"><div class="l">${esc(t('points_value'))}</div><div class="v">${App.twdSmart(gross)}</div></div>
+        <div class="pnode n1"><div class="l">${esc(t('points_value'))}</div><div class="v">${unitTwd(App.twdSmart(gross))}</div></div>
         <div class="parrow">${fees ? esc(t('fees_label', { n: F.fmtDec(fees, Dec.of(fees).round(0).cmp(fees) === 0 ? 0 : 2) })) : '—'}
           <svg width="150" height="12" viewBox="0 0 150 12"><path d="M2 6h134" stroke="#B9BED0" stroke-width="2" stroke-dasharray="6 6"/><path d="M138 1l10 5-10 5z" fill="#B9BED0"/></svg></div>
-        <div class="pnode n2"><div class="l">${esc(t('you_convert'))}</div><div class="v">${p ? App.twdSmart(p.net) : '—'}</div></div>
+        <div class="pnode n2"><div class="l">${esc(t('you_convert'))}</div><div class="v">${p ? unitTwd(App.twdSmart(p.net)) : '—'}</div></div>
         <div class="parrow">${esc(t('btc_quote'))}
           <svg width="150" height="12" viewBox="0 0 150 12"><path d="M2 6h134" stroke="#B9BED0" stroke-width="2" stroke-dasharray="6 6"/><path d="M138 1l10 5-10 5z" fill="#B9BED0"/></svg></div>
-        <div class="pnode n3"><div class="l">${esc(t('you_get'))}</div><div class="v">${p ? F.fmtInt(p.sats) + ' sats' : '—'}</div></div>`;
+        <div class="pnode n3"><div class="l">${esc(t('you_get'))}</div><div class="v">${p ? F.fmtInt(p.sats) + ' <span class="u">sats</span>' : '—'}</div></div>`;
 
       // small-redemption cost curve
       const price = p ? p.price_twd : App.quotePrice();
